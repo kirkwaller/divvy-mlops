@@ -1,0 +1,61 @@
+{
+  "rows": [
+    {
+      "hour": 8.0,
+      "day_of_week": 3.0,
+      "month": 10.0,
+      "is_weekend": 0.0,
+      "lag_24": 528.0,
+      "lag_168": 2022.0,
+      "temperature_2m": 19.1,
+      "precipitation": 0.9,
+      "wind_speed_10m": 13.4,
+      "relative_humidity_2m": 93.0,
+      "is_holiday": 0.0,
+      "hour_sin": 0.8660254037844388,
+      "hour_cos": -0.4999999999999998,
+      "dow_sin": 0.43388373911755823,
+      "dow_cos": -0.900968867902419,
+      "month_sin": -0.8660254037844386,
+      "month_cos": 0.5
+    },
+    {
+      "hour": 17.0,
+      "day_of_week": 3.0,
+      "month": 10.0,
+      "is_weekend": 0.0,
+      "lag_24": 1054.0,
+      "lag_168": 3265.0,
+      "temperature_2m": 17.2,
+      "precipitation": 2.5,
+      "wind_speed_10m": 20.1,
+      "relative_humidity_2m": 93.0,
+      "is_holiday": 0.0,
+      "hour_sin": -0.9659258262890683,
+      "hour_cos": -0.25881904510252063,
+      "dow_sin": 0.43388373911755823,
+      "dow_cos": -0.900968867902419,
+      "month_sin": -0.8660254037844386,
+      "month_cos": 0.5
+    },
+    {
+      "hour": 14.0,
+      "day_of_week": 6.0,
+      "month": 10.0,
+      "is_weekend": 1.0,
+      "lag_24": 2382.0,
+      "lag_168": 1820.0,
+      "temperature_2m": 21.7,
+      "precipitation": 0.0,
+      "wind_speed_10m": 11.9,
+      "relative_humidity_2m": 43.0,
+      "is_holiday": 0.0,
+      "hour_sin": -0.4999999999999998,
+      "hour_cos": -0.8660254037844388,
+      "dow_sin": -0.7818314824680299,
+      "dow_cos": 0.6234898018587334,
+      "month_sin": -0.8660254037844386,
+      "month_cos": 0.5
+    }
+  ]
+}

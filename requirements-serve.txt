@@ -1,0 +1,12 @@
+# Serving image only (Dockerfile). Pinned to the training environment so the
+# saved model loads with the exact library versions it was trained with.
+mlflow-skinny==3.18.0
+skops==0.16.0
+xgboost==3.2.0
+lightgbm==4.7.0
+scikit-learn==1.9.1
+scipy==1.17.1
+numpy==2.4.6
+pandas==2.2.3
+fastapi==0.165.0
+uvicorn==0.55.0

@@ -1,0 +1,34 @@
+{
+  "kind": "xgboost",
+  "objective": "absolute",
+  "log_target": true,
+  "features": [
+    "hour",
+    "day_of_week",
+    "month",
+    "is_weekend",
+    "lag_24",
+    "lag_168",
+    "temperature_2m",
+    "precipitation",
+    "wind_speed_10m",
+    "relative_humidity_2m",
+    "is_holiday",
+    "hour_sin",
+    "hour_cos",
+    "dow_sin",
+    "dow_cos",
+    "month_sin",
+    "month_cos"
+  ],
+  "params": {
+    "n_estimators": 3440,
+    "learning_rate": 0.03857141650144258,
+    "max_leaves": 15,
+    "min_child_weight": 0.08699555805540836,
+    "subsample": 0.6264377331078641,
+    "colsample_bytree": 0.9823799651512817,
+    "reg_alpha": 0.002198092712138573,
+    "reg_lambda": 6.669036856468596
+  }
+}

@@ -223,3 +223,13 @@ __marimo__/
 .streamlit/secrets.toml
 data/raw/
 data/processed/
+
+# MLflow tracking (local runs)
+mlruns/
+mlartifacts/
+mlflow.db
+
+# Serving / monitoring outputs (Evidently HTML is ~4 MB each and is also logged to MLflow)
+model_export/
+logs/
+reports/monitoring/

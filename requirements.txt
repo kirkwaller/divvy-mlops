@@ -1,2 +1,13 @@
-pandas
+# pandas < 2.3: Evidently 0.7 imports a pandas internal removed in pandas 3
+# (same pin as the class's cancer_drift_monitoring notebook)
+pandas>=2.2,<2.3
 requests
+scikit-learn
+xgboost
+lightgbm
+mlflow
+prefect
+optuna
+evidently>=0.7,<0.8
+fastapi
+uvicorn[standard]
