@@ -1,0 +1,560 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="13" skipped="0" tests="18" time="0.456" timestamp="2026-12-03T09:55:36.427577-06:00" hostname="Dannys-MacBook-Pro-2025.local"><testcase classname="tests.test_api_validation" name="test_feature_validation[valid-observation]" time="0.040" /><testcase classname="tests.test_api_validation" name="test_feature_validation[invalid-hour]" time="0.008"><failure message="AssertionError: Feature: hour, Value: 25, Expected: 422, Actual: 200&#10;assert 200 == 422&#10; +  where 200 = &lt;Response [200]&gt;.status_code">feature = 'hour', value = 25, expected = 422
+
+    @pytest.mark.parametrize(
+        "feature,value,expected",
+        [
+            pytest.param(None, None, 200, id="valid-observation"),
+            pytest.param("hour", 25, 422, id="invalid-hour"),
+            pytest.param("hour", -1, 422, id="negative-hour"),
+            pytest.param("hour", 12.5, 422, id="fractional-hour"),
+            pytest.param("day_of_week", 7, 422, id="invalid-day"),
+            pytest.param("month", 13, 422, id="invalid-month"),
+            pytest.param("is_weekend", 2, 422, id="invalid-weekend"),
+            pytest.param("is_holiday", 2, 422, id="invalid-holiday"),
+            pytest.param("lag_24", -100, 422, id="negative-lag-24"),
+            pytest.param("lag_168", -100, 422, id="negative-lag-168"),
+            pytest.param("precipitation", -5, 422, id="negative-rain"),
+            pytest.param("wind_speed_10m", -10, 422, id="negative-wind"),
+            pytest.param("relative_humidity_2m", 120, 422, id="invalid-humidity"),
+            pytest.param("hour_sin", 2, 422, id="invalid-cyclical"),
+            pytest.param("hour", "invalid", 422, id="incorrect-type"),
+            pytest.param("temperature_2m", None, 422, id="null-feature"),
+        ],
+    )
+    def test_feature_validation(feature, value, expected):
+        row = copy.deepcopy(VALID_ROW)
+
+        if feature is not None:
+            row[feature] = value
+
+        response = requests.post(
+            f"{BASE_URL}/predict",
+            json={"rows": [row]},
+            timeout=30,
+        )
+
+&gt;       assert response.status_code == expected, (
+            f"Feature: {feature}, Value: {value}, "
+            f"Expected: {expected}, Actual: {response.status_code}"
+        )
+E       AssertionError: Feature: hour, Value: 25, Expected: 422, Actual: 200
+E       assert 200 == 422
+E        +  where 200 = &lt;Response [200]&gt;.status_code
+
+tests/test_api_validation.py:52: AssertionError</failure></testcase><testcase classname="tests.test_api_validation" name="test_feature_validation[negative-hour]" time="0.007"><failure message="AssertionError: Feature: hour, Value: -1, Expected: 422, Actual: 200&#10;assert 200 == 422&#10; +  where 200 = &lt;Response [200]&gt;.status_code">feature = 'hour', value = -1, expected = 422
+
+    @pytest.mark.parametrize(
+        "feature,value,expected",
+        [
+            pytest.param(None, None, 200, id="valid-observation"),
+            pytest.param("hour", 25, 422, id="invalid-hour"),
+            pytest.param("hour", -1, 422, id="negative-hour"),
+            pytest.param("hour", 12.5, 422, id="fractional-hour"),
+            pytest.param("day_of_week", 7, 422, id="invalid-day"),
+            pytest.param("month", 13, 422, id="invalid-month"),
+            pytest.param("is_weekend", 2, 422, id="invalid-weekend"),
+            pytest.param("is_holiday", 2, 422, id="invalid-holiday"),
+            pytest.param("lag_24", -100, 422, id="negative-lag-24"),
+            pytest.param("lag_168", -100, 422, id="negative-lag-168"),
+            pytest.param("precipitation", -5, 422, id="negative-rain"),
+            pytest.param("wind_speed_10m", -10, 422, id="negative-wind"),
+            pytest.param("relative_humidity_2m", 120, 422, id="invalid-humidity"),
+            pytest.param("hour_sin", 2, 422, id="invalid-cyclical"),
+            pytest.param("hour", "invalid", 422, id="incorrect-type"),
+            pytest.param("temperature_2m", None, 422, id="null-feature"),
+        ],
+    )
+    def test_feature_validation(feature, value, expected):
+        row = copy.deepcopy(VALID_ROW)
+
+        if feature is not None:
+            row[feature] = value
+
+        response = requests.post(
+            f"{BASE_URL}/predict",
+            json={"rows": [row]},
+            timeout=30,
+        )
+
+&gt;       assert response.status_code == expected, (
+            f"Feature: {feature}, Value: {value}, "
+            f"Expected: {expected}, Actual: {response.status_code}"
+        )
+E       AssertionError: Feature: hour, Value: -1, Expected: 422, Actual: 200
+E       assert 200 == 422
+E        +  where 200 = &lt;Response [200]&gt;.status_code
+
+tests/test_api_validation.py:52: AssertionError</failure></testcase><testcase classname="tests.test_api_validation" name="test_feature_validation[fractional-hour]" time="0.006"><failure message="AssertionError: Feature: hour, Value: 12.5, Expected: 422, Actual: 200&#10;assert 200 == 422&#10; +  where 200 = &lt;Response [200]&gt;.status_code">feature = 'hour', value = 12.5, expected = 422
+
+    @pytest.mark.parametrize(
+        "feature,value,expected",
+        [
+            pytest.param(None, None, 200, id="valid-observation"),
+            pytest.param("hour", 25, 422, id="invalid-hour"),
+            pytest.param("hour", -1, 422, id="negative-hour"),
+            pytest.param("hour", 12.5, 422, id="fractional-hour"),
+            pytest.param("day_of_week", 7, 422, id="invalid-day"),
+            pytest.param("month", 13, 422, id="invalid-month"),
+            pytest.param("is_weekend", 2, 422, id="invalid-weekend"),
+            pytest.param("is_holiday", 2, 422, id="invalid-holiday"),
+            pytest.param("lag_24", -100, 422, id="negative-lag-24"),
+            pytest.param("lag_168", -100, 422, id="negative-lag-168"),
+            pytest.param("precipitation", -5, 422, id="negative-rain"),
+            pytest.param("wind_speed_10m", -10, 422, id="negative-wind"),
+            pytest.param("relative_humidity_2m", 120, 422, id="invalid-humidity"),
+            pytest.param("hour_sin", 2, 422, id="invalid-cyclical"),
+            pytest.param("hour", "invalid", 422, id="incorrect-type"),
+            pytest.param("temperature_2m", None, 422, id="null-feature"),
+        ],
+    )
+    def test_feature_validation(feature, value, expected):
+        row = copy.deepcopy(VALID_ROW)
+
+        if feature is not None:
+            row[feature] = value
+
+        response = requests.post(
+            f"{BASE_URL}/predict",
+            json={"rows": [row]},
+            timeout=30,
+        )
+
+&gt;       assert response.status_code == expected, (
+            f"Feature: {feature}, Value: {value}, "
+            f"Expected: {expected}, Actual: {response.status_code}"
+        )
+E       AssertionError: Feature: hour, Value: 12.5, Expected: 422, Actual: 200
+E       assert 200 == 422
+E        +  where 200 = &lt;Response [200]&gt;.status_code
+
+tests/test_api_validation.py:52: AssertionError</failure></testcase><testcase classname="tests.test_api_validation" name="test_feature_validation[invalid-day]" time="0.007"><failure message="AssertionError: Feature: day_of_week, Value: 7, Expected: 422, Actual: 200&#10;assert 200 == 422&#10; +  where 200 = &lt;Response [200]&gt;.status_code">feature = 'day_of_week', value = 7, expected = 422
+
+    @pytest.mark.parametrize(
+        "feature,value,expected",
+        [
+            pytest.param(None, None, 200, id="valid-observation"),
+            pytest.param("hour", 25, 422, id="invalid-hour"),
+            pytest.param("hour", -1, 422, id="negative-hour"),
+            pytest.param("hour", 12.5, 422, id="fractional-hour"),
+            pytest.param("day_of_week", 7, 422, id="invalid-day"),
+            pytest.param("month", 13, 422, id="invalid-month"),
+            pytest.param("is_weekend", 2, 422, id="invalid-weekend"),
+            pytest.param("is_holiday", 2, 422, id="invalid-holiday"),
+            pytest.param("lag_24", -100, 422, id="negative-lag-24"),
+            pytest.param("lag_168", -100, 422, id="negative-lag-168"),
+            pytest.param("precipitation", -5, 422, id="negative-rain"),
+            pytest.param("wind_speed_10m", -10, 422, id="negative-wind"),
+            pytest.param("relative_humidity_2m", 120, 422, id="invalid-humidity"),
+            pytest.param("hour_sin", 2, 422, id="invalid-cyclical"),
+            pytest.param("hour", "invalid", 422, id="incorrect-type"),
+            pytest.param("temperature_2m", None, 422, id="null-feature"),
+        ],
+    )
+    def test_feature_validation(feature, value, expected):
+        row = copy.deepcopy(VALID_ROW)
+
+        if feature is not None:
+            row[feature] = value
+
+        response = requests.post(
+            f"{BASE_URL}/predict",
+            json={"rows": [row]},
+            timeout=30,
+        )
+
+&gt;       assert response.status_code == expected, (
+            f"Feature: {feature}, Value: {value}, "
+            f"Expected: {expected}, Actual: {response.status_code}"
+        )
+E       AssertionError: Feature: day_of_week, Value: 7, Expected: 422, Actual: 200
+E       assert 200 == 422
+E        +  where 200 = &lt;Response [200]&gt;.status_code
+
+tests/test_api_validation.py:52: AssertionError</failure></testcase><testcase classname="tests.test_api_validation" name="test_feature_validation[invalid-month]" time="0.007"><failure message="AssertionError: Feature: month, Value: 13, Expected: 422, Actual: 200&#10;assert 200 == 422&#10; +  where 200 = &lt;Response [200]&gt;.status_code">feature = 'month', value = 13, expected = 422
+
+    @pytest.mark.parametrize(
+        "feature,value,expected",
+        [
+            pytest.param(None, None, 200, id="valid-observation"),
+            pytest.param("hour", 25, 422, id="invalid-hour"),
+            pytest.param("hour", -1, 422, id="negative-hour"),
+            pytest.param("hour", 12.5, 422, id="fractional-hour"),
+            pytest.param("day_of_week", 7, 422, id="invalid-day"),
+            pytest.param("month", 13, 422, id="invalid-month"),
+            pytest.param("is_weekend", 2, 422, id="invalid-weekend"),
+            pytest.param("is_holiday", 2, 422, id="invalid-holiday"),
+            pytest.param("lag_24", -100, 422, id="negative-lag-24"),
+            pytest.param("lag_168", -100, 422, id="negative-lag-168"),
+            pytest.param("precipitation", -5, 422, id="negative-rain"),
+            pytest.param("wind_speed_10m", -10, 422, id="negative-wind"),
+            pytest.param("relative_humidity_2m", 120, 422, id="invalid-humidity"),
+            pytest.param("hour_sin", 2, 422, id="invalid-cyclical"),
+            pytest.param("hour", "invalid", 422, id="incorrect-type"),
+            pytest.param("temperature_2m", None, 422, id="null-feature"),
+        ],
+    )
+    def test_feature_validation(feature, value, expected):
+        row = copy.deepcopy(VALID_ROW)
+
+        if feature is not None:
+            row[feature] = value
+
+        response = requests.post(
+            f"{BASE_URL}/predict",
+            json={"rows": [row]},
+            timeout=30,
+        )
+
+&gt;       assert response.status_code == expected, (
+            f"Feature: {feature}, Value: {value}, "
+            f"Expected: {expected}, Actual: {response.status_code}"
+        )
+E       AssertionError: Feature: month, Value: 13, Expected: 422, Actual: 200
+E       assert 200 == 422
+E        +  where 200 = &lt;Response [200]&gt;.status_code
+
+tests/test_api_validation.py:52: AssertionError</failure></testcase><testcase classname="tests.test_api_validation" name="test_feature_validation[invalid-weekend]" time="0.007"><failure message="AssertionError: Feature: is_weekend, Value: 2, Expected: 422, Actual: 200&#10;assert 200 == 422&#10; +  where 200 = &lt;Response [200]&gt;.status_code">feature = 'is_weekend', value = 2, expected = 422
+
+    @pytest.mark.parametrize(
+        "feature,value,expected",
+        [
+            pytest.param(None, None, 200, id="valid-observation"),
+            pytest.param("hour", 25, 422, id="invalid-hour"),
+            pytest.param("hour", -1, 422, id="negative-hour"),
+            pytest.param("hour", 12.5, 422, id="fractional-hour"),
+            pytest.param("day_of_week", 7, 422, id="invalid-day"),
+            pytest.param("month", 13, 422, id="invalid-month"),
+            pytest.param("is_weekend", 2, 422, id="invalid-weekend"),
+            pytest.param("is_holiday", 2, 422, id="invalid-holiday"),
+            pytest.param("lag_24", -100, 422, id="negative-lag-24"),
+            pytest.param("lag_168", -100, 422, id="negative-lag-168"),
+            pytest.param("precipitation", -5, 422, id="negative-rain"),
+            pytest.param("wind_speed_10m", -10, 422, id="negative-wind"),
+            pytest.param("relative_humidity_2m", 120, 422, id="invalid-humidity"),
+            pytest.param("hour_sin", 2, 422, id="invalid-cyclical"),
+            pytest.param("hour", "invalid", 422, id="incorrect-type"),
+            pytest.param("temperature_2m", None, 422, id="null-feature"),
+        ],
+    )
+    def test_feature_validation(feature, value, expected):
+        row = copy.deepcopy(VALID_ROW)
+
+        if feature is not None:
+            row[feature] = value
+
+        response = requests.post(
+            f"{BASE_URL}/predict",
+            json={"rows": [row]},
+            timeout=30,
+        )
+
+&gt;       assert response.status_code == expected, (
+            f"Feature: {feature}, Value: {value}, "
+            f"Expected: {expected}, Actual: {response.status_code}"
+        )
+E       AssertionError: Feature: is_weekend, Value: 2, Expected: 422, Actual: 200
+E       assert 200 == 422
+E        +  where 200 = &lt;Response [200]&gt;.status_code
+
+tests/test_api_validation.py:52: AssertionError</failure></testcase><testcase classname="tests.test_api_validation" name="test_feature_validation[invalid-holiday]" time="0.006"><failure message="AssertionError: Feature: is_holiday, Value: 2, Expected: 422, Actual: 200&#10;assert 200 == 422&#10; +  where 200 = &lt;Response [200]&gt;.status_code">feature = 'is_holiday', value = 2, expected = 422
+
+    @pytest.mark.parametrize(
+        "feature,value,expected",
+        [
+            pytest.param(None, None, 200, id="valid-observation"),
+            pytest.param("hour", 25, 422, id="invalid-hour"),
+            pytest.param("hour", -1, 422, id="negative-hour"),
+            pytest.param("hour", 12.5, 422, id="fractional-hour"),
+            pytest.param("day_of_week", 7, 422, id="invalid-day"),
+            pytest.param("month", 13, 422, id="invalid-month"),
+            pytest.param("is_weekend", 2, 422, id="invalid-weekend"),
+            pytest.param("is_holiday", 2, 422, id="invalid-holiday"),
+            pytest.param("lag_24", -100, 422, id="negative-lag-24"),
+            pytest.param("lag_168", -100, 422, id="negative-lag-168"),
+            pytest.param("precipitation", -5, 422, id="negative-rain"),
+            pytest.param("wind_speed_10m", -10, 422, id="negative-wind"),
+            pytest.param("relative_humidity_2m", 120, 422, id="invalid-humidity"),
+            pytest.param("hour_sin", 2, 422, id="invalid-cyclical"),
+            pytest.param("hour", "invalid", 422, id="incorrect-type"),
+            pytest.param("temperature_2m", None, 422, id="null-feature"),
+        ],
+    )
+    def test_feature_validation(feature, value, expected):
+        row = copy.deepcopy(VALID_ROW)
+
+        if feature is not None:
+            row[feature] = value
+
+        response = requests.post(
+            f"{BASE_URL}/predict",
+            json={"rows": [row]},
+            timeout=30,
+        )
+
+&gt;       assert response.status_code == expected, (
+            f"Feature: {feature}, Value: {value}, "
+            f"Expected: {expected}, Actual: {response.status_code}"
+        )
+E       AssertionError: Feature: is_holiday, Value: 2, Expected: 422, Actual: 200
+E       assert 200 == 422
+E        +  where 200 = &lt;Response [200]&gt;.status_code
+
+tests/test_api_validation.py:52: AssertionError</failure></testcase><testcase classname="tests.test_api_validation" name="test_feature_validation[negative-lag-24]" time="0.006"><failure message="AssertionError: Feature: lag_24, Value: -100, Expected: 422, Actual: 200&#10;assert 200 == 422&#10; +  where 200 = &lt;Response [200]&gt;.status_code">feature = 'lag_24', value = -100, expected = 422
+
+    @pytest.mark.parametrize(
+        "feature,value,expected",
+        [
+            pytest.param(None, None, 200, id="valid-observation"),
+            pytest.param("hour", 25, 422, id="invalid-hour"),
+            pytest.param("hour", -1, 422, id="negative-hour"),
+            pytest.param("hour", 12.5, 422, id="fractional-hour"),
+            pytest.param("day_of_week", 7, 422, id="invalid-day"),
+            pytest.param("month", 13, 422, id="invalid-month"),
+            pytest.param("is_weekend", 2, 422, id="invalid-weekend"),
+            pytest.param("is_holiday", 2, 422, id="invalid-holiday"),
+            pytest.param("lag_24", -100, 422, id="negative-lag-24"),
+            pytest.param("lag_168", -100, 422, id="negative-lag-168"),
+            pytest.param("precipitation", -5, 422, id="negative-rain"),
+            pytest.param("wind_speed_10m", -10, 422, id="negative-wind"),
+            pytest.param("relative_humidity_2m", 120, 422, id="invalid-humidity"),
+            pytest.param("hour_sin", 2, 422, id="invalid-cyclical"),
+            pytest.param("hour", "invalid", 422, id="incorrect-type"),
+            pytest.param("temperature_2m", None, 422, id="null-feature"),
+        ],
+    )
+    def test_feature_validation(feature, value, expected):
+        row = copy.deepcopy(VALID_ROW)
+
+        if feature is not None:
+            row[feature] = value
+
+        response = requests.post(
+            f"{BASE_URL}/predict",
+            json={"rows": [row]},
+            timeout=30,
+        )
+
+&gt;       assert response.status_code == expected, (
+            f"Feature: {feature}, Value: {value}, "
+            f"Expected: {expected}, Actual: {response.status_code}"
+        )
+E       AssertionError: Feature: lag_24, Value: -100, Expected: 422, Actual: 200
+E       assert 200 == 422
+E        +  where 200 = &lt;Response [200]&gt;.status_code
+
+tests/test_api_validation.py:52: AssertionError</failure></testcase><testcase classname="tests.test_api_validation" name="test_feature_validation[negative-lag-168]" time="0.007"><failure message="AssertionError: Feature: lag_168, Value: -100, Expected: 422, Actual: 200&#10;assert 200 == 422&#10; +  where 200 = &lt;Response [200]&gt;.status_code">feature = 'lag_168', value = -100, expected = 422
+
+    @pytest.mark.parametrize(
+        "feature,value,expected",
+        [
+            pytest.param(None, None, 200, id="valid-observation"),
+            pytest.param("hour", 25, 422, id="invalid-hour"),
+            pytest.param("hour", -1, 422, id="negative-hour"),
+            pytest.param("hour", 12.5, 422, id="fractional-hour"),
+            pytest.param("day_of_week", 7, 422, id="invalid-day"),
+            pytest.param("month", 13, 422, id="invalid-month"),
+            pytest.param("is_weekend", 2, 422, id="invalid-weekend"),
+            pytest.param("is_holiday", 2, 422, id="invalid-holiday"),
+            pytest.param("lag_24", -100, 422, id="negative-lag-24"),
+            pytest.param("lag_168", -100, 422, id="negative-lag-168"),
+            pytest.param("precipitation", -5, 422, id="negative-rain"),
+            pytest.param("wind_speed_10m", -10, 422, id="negative-wind"),
+            pytest.param("relative_humidity_2m", 120, 422, id="invalid-humidity"),
+            pytest.param("hour_sin", 2, 422, id="invalid-cyclical"),
+            pytest.param("hour", "invalid", 422, id="incorrect-type"),
+            pytest.param("temperature_2m", None, 422, id="null-feature"),
+        ],
+    )
+    def test_feature_validation(feature, value, expected):
+        row = copy.deepcopy(VALID_ROW)
+
+        if feature is not None:
+            row[feature] = value
+
+        response = requests.post(
+            f"{BASE_URL}/predict",
+            json={"rows": [row]},
+            timeout=30,
+        )
+
+&gt;       assert response.status_code == expected, (
+            f"Feature: {feature}, Value: {value}, "
+            f"Expected: {expected}, Actual: {response.status_code}"
+        )
+E       AssertionError: Feature: lag_168, Value: -100, Expected: 422, Actual: 200
+E       assert 200 == 422
+E        +  where 200 = &lt;Response [200]&gt;.status_code
+
+tests/test_api_validation.py:52: AssertionError</failure></testcase><testcase classname="tests.test_api_validation" name="test_feature_validation[negative-rain]" time="0.006"><failure message="AssertionError: Feature: precipitation, Value: -5, Expected: 422, Actual: 200&#10;assert 200 == 422&#10; +  where 200 = &lt;Response [200]&gt;.status_code">feature = 'precipitation', value = -5, expected = 422
+
+    @pytest.mark.parametrize(
+        "feature,value,expected",
+        [
+            pytest.param(None, None, 200, id="valid-observation"),
+            pytest.param("hour", 25, 422, id="invalid-hour"),
+            pytest.param("hour", -1, 422, id="negative-hour"),
+            pytest.param("hour", 12.5, 422, id="fractional-hour"),
+            pytest.param("day_of_week", 7, 422, id="invalid-day"),
+            pytest.param("month", 13, 422, id="invalid-month"),
+            pytest.param("is_weekend", 2, 422, id="invalid-weekend"),
+            pytest.param("is_holiday", 2, 422, id="invalid-holiday"),
+            pytest.param("lag_24", -100, 422, id="negative-lag-24"),
+            pytest.param("lag_168", -100, 422, id="negative-lag-168"),
+            pytest.param("precipitation", -5, 422, id="negative-rain"),
+            pytest.param("wind_speed_10m", -10, 422, id="negative-wind"),
+            pytest.param("relative_humidity_2m", 120, 422, id="invalid-humidity"),
+            pytest.param("hour_sin", 2, 422, id="invalid-cyclical"),
+            pytest.param("hour", "invalid", 422, id="incorrect-type"),
+            pytest.param("temperature_2m", None, 422, id="null-feature"),
+        ],
+    )
+    def test_feature_validation(feature, value, expected):
+        row = copy.deepcopy(VALID_ROW)
+
+        if feature is not None:
+            row[feature] = value
+
+        response = requests.post(
+            f"{BASE_URL}/predict",
+            json={"rows": [row]},
+            timeout=30,
+        )
+
+&gt;       assert response.status_code == expected, (
+            f"Feature: {feature}, Value: {value}, "
+            f"Expected: {expected}, Actual: {response.status_code}"
+        )
+E       AssertionError: Feature: precipitation, Value: -5, Expected: 422, Actual: 200
+E       assert 200 == 422
+E        +  where 200 = &lt;Response [200]&gt;.status_code
+
+tests/test_api_validation.py:52: AssertionError</failure></testcase><testcase classname="tests.test_api_validation" name="test_feature_validation[negative-wind]" time="0.006"><failure message="AssertionError: Feature: wind_speed_10m, Value: -10, Expected: 422, Actual: 200&#10;assert 200 == 422&#10; +  where 200 = &lt;Response [200]&gt;.status_code">feature = 'wind_speed_10m', value = -10, expected = 422
+
+    @pytest.mark.parametrize(
+        "feature,value,expected",
+        [
+            pytest.param(None, None, 200, id="valid-observation"),
+            pytest.param("hour", 25, 422, id="invalid-hour"),
+            pytest.param("hour", -1, 422, id="negative-hour"),
+            pytest.param("hour", 12.5, 422, id="fractional-hour"),
+            pytest.param("day_of_week", 7, 422, id="invalid-day"),
+            pytest.param("month", 13, 422, id="invalid-month"),
+            pytest.param("is_weekend", 2, 422, id="invalid-weekend"),
+            pytest.param("is_holiday", 2, 422, id="invalid-holiday"),
+            pytest.param("lag_24", -100, 422, id="negative-lag-24"),
+            pytest.param("lag_168", -100, 422, id="negative-lag-168"),
+            pytest.param("precipitation", -5, 422, id="negative-rain"),
+            pytest.param("wind_speed_10m", -10, 422, id="negative-wind"),
+            pytest.param("relative_humidity_2m", 120, 422, id="invalid-humidity"),
+            pytest.param("hour_sin", 2, 422, id="invalid-cyclical"),
+            pytest.param("hour", "invalid", 422, id="incorrect-type"),
+            pytest.param("temperature_2m", None, 422, id="null-feature"),
+        ],
+    )
+    def test_feature_validation(feature, value, expected):
+        row = copy.deepcopy(VALID_ROW)
+
+        if feature is not None:
+            row[feature] = value
+
+        response = requests.post(
+            f"{BASE_URL}/predict",
+            json={"rows": [row]},
+            timeout=30,
+        )
+
+&gt;       assert response.status_code == expected, (
+            f"Feature: {feature}, Value: {value}, "
+            f"Expected: {expected}, Actual: {response.status_code}"
+        )
+E       AssertionError: Feature: wind_speed_10m, Value: -10, Expected: 422, Actual: 200
+E       assert 200 == 422
+E        +  where 200 = &lt;Response [200]&gt;.status_code
+
+tests/test_api_validation.py:52: AssertionError</failure></testcase><testcase classname="tests.test_api_validation" name="test_feature_validation[invalid-humidity]" time="0.006"><failure message="AssertionError: Feature: relative_humidity_2m, Value: 120, Expected: 422, Actual: 200&#10;assert 200 == 422&#10; +  where 200 = &lt;Response [200]&gt;.status_code">feature = 'relative_humidity_2m', value = 120, expected = 422
+
+    @pytest.mark.parametrize(
+        "feature,value,expected",
+        [
+            pytest.param(None, None, 200, id="valid-observation"),
+            pytest.param("hour", 25, 422, id="invalid-hour"),
+            pytest.param("hour", -1, 422, id="negative-hour"),
+            pytest.param("hour", 12.5, 422, id="fractional-hour"),
+            pytest.param("day_of_week", 7, 422, id="invalid-day"),
+            pytest.param("month", 13, 422, id="invalid-month"),
+            pytest.param("is_weekend", 2, 422, id="invalid-weekend"),
+            pytest.param("is_holiday", 2, 422, id="invalid-holiday"),
+            pytest.param("lag_24", -100, 422, id="negative-lag-24"),
+            pytest.param("lag_168", -100, 422, id="negative-lag-168"),
+            pytest.param("precipitation", -5, 422, id="negative-rain"),
+            pytest.param("wind_speed_10m", -10, 422, id="negative-wind"),
+            pytest.param("relative_humidity_2m", 120, 422, id="invalid-humidity"),
+            pytest.param("hour_sin", 2, 422, id="invalid-cyclical"),
+            pytest.param("hour", "invalid", 422, id="incorrect-type"),
+            pytest.param("temperature_2m", None, 422, id="null-feature"),
+        ],
+    )
+    def test_feature_validation(feature, value, expected):
+        row = copy.deepcopy(VALID_ROW)
+
+        if feature is not None:
+            row[feature] = value
+
+        response = requests.post(
+            f"{BASE_URL}/predict",
+            json={"rows": [row]},
+            timeout=30,
+        )
+
+&gt;       assert response.status_code == expected, (
+            f"Feature: {feature}, Value: {value}, "
+            f"Expected: {expected}, Actual: {response.status_code}"
+        )
+E       AssertionError: Feature: relative_humidity_2m, Value: 120, Expected: 422, Actual: 200
+E       assert 200 == 422
+E        +  where 200 = &lt;Response [200]&gt;.status_code
+
+tests/test_api_validation.py:52: AssertionError</failure></testcase><testcase classname="tests.test_api_validation" name="test_feature_validation[invalid-cyclical]" time="0.005"><failure message="AssertionError: Feature: hour_sin, Value: 2, Expected: 422, Actual: 200&#10;assert 200 == 422&#10; +  where 200 = &lt;Response [200]&gt;.status_code">feature = 'hour_sin', value = 2, expected = 422
+
+    @pytest.mark.parametrize(
+        "feature,value,expected",
+        [
+            pytest.param(None, None, 200, id="valid-observation"),
+            pytest.param("hour", 25, 422, id="invalid-hour"),
+            pytest.param("hour", -1, 422, id="negative-hour"),
+            pytest.param("hour", 12.5, 422, id="fractional-hour"),
+            pytest.param("day_of_week", 7, 422, id="invalid-day"),
+            pytest.param("month", 13, 422, id="invalid-month"),
+            pytest.param("is_weekend", 2, 422, id="invalid-weekend"),
+            pytest.param("is_holiday", 2, 422, id="invalid-holiday"),
+            pytest.param("lag_24", -100, 422, id="negative-lag-24"),
+            pytest.param("lag_168", -100, 422, id="negative-lag-168"),
+            pytest.param("precipitation", -5, 422, id="negative-rain"),
+            pytest.param("wind_speed_10m", -10, 422, id="negative-wind"),
+            pytest.param("relative_humidity_2m", 120, 422, id="invalid-humidity"),
+            pytest.param("hour_sin", 2, 422, id="invalid-cyclical"),
+            pytest.param("hour", "invalid", 422, id="incorrect-type"),
+            pytest.param("temperature_2m", None, 422, id="null-feature"),
+        ],
+    )
+    def test_feature_validation(feature, value, expected):
+        row = copy.deepcopy(VALID_ROW)
+
+        if feature is not None:
+            row[feature] = value
+
+        response = requests.post(
+            f"{BASE_URL}/predict",
+            json={"rows": [row]},
+            timeout=30,
+        )
+
+&gt;       assert response.status_code == expected, (
+            f"Feature: {feature}, Value: {value}, "
+            f"Expected: {expected}, Actual: {response.status_code}"
+        )
+E       AssertionError: Feature: hour_sin, Value: 2, Expected: 422, Actual: 200
+E       assert 200 == 422
+E        +  where 200 = &lt;Response [200]&gt;.status_code
+
+tests/test_api_validation.py:52: AssertionError</failure></testcase><testcase classname="tests.test_api_validation" name="test_feature_validation[incorrect-type]" time="0.003" /><testcase classname="tests.test_api_validation" name="test_feature_validation[null-feature]" time="0.002" /><testcase classname="tests.test_api_validation" name="test_empty_batch" time="0.002" /><testcase classname="tests.test_api_validation" name="test_oversized_batch" time="0.258" /></testsuite></testsuites>

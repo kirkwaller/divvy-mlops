@@ -1,0 +1,2 @@
+requests,successful_requests,failed_requests,success_rate_pct,mean_latency_ms,median_latency_ms,p95_latency_ms,p99_latency_ms,max_latency_ms,elapsed_seconds,requests_per_second,predictions_per_second
+100,100,0,100.0,4.8604316264390945,4.881583387032151,6.02355080191046,6.793676293455068,7.528875023126602,0.49158425023779273,203.42392977730117,203.42392977730117

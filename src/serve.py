@@ -28,7 +28,7 @@ import mlflow
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field, create_model
+from pydantic import BaseModel, Field, create_model, field_validator
 
 # ---- Config -----------------------------------------------------------------
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,8 +50,63 @@ def load_model(uri: str = MODEL_URI):
 def create_app(uri: str = MODEL_URI) -> FastAPI:
     model, columns = load_model(uri)
 
-    # One float field per model feature, all required
-    FeatureRow = create_model("FeatureRow", **{c: (float, ...) for c in columns})
+    # Domain-specific constraints for model input features.
+    feature_constraints = {
+        "hour": {"ge": 0, "le": 23},
+        "day_of_week": {"ge": 0, "le": 6},
+        "month": {"ge": 1, "le": 12},
+        "is_weekend": {"ge": 0, "le": 1},
+        "is_holiday": {"ge": 0, "le": 1},
+        "lag_24": {"ge": 0},
+        "lag_168": {"ge": 0},
+        "precipitation": {"ge": 0},
+        "wind_speed_10m": {"ge": 0},
+        "relative_humidity_2m": {"ge": 0, "le": 100},
+        "hour_sin": {"ge": -1, "le": 1},
+        "hour_cos": {"ge": -1, "le": 1},
+        "dow_sin": {"ge": -1, "le": 1},
+        "dow_cos": {"ge": -1, "le": 1},
+        "month_sin": {"ge": -1, "le": 1},
+        "month_cos": {"ge": -1, "le": 1},
+    }
+
+    integer_features = {
+        "hour",
+        "day_of_week",
+        "month",
+        "is_weekend",
+        "is_holiday",
+    }
+
+    def validate_integer(cls, value):
+        if not value.is_integer():
+            raise ValueError("Value must be a whole number")
+        return value
+
+    validators = {}
+
+    for feature in columns:
+        if feature in integer_features:
+            validators[f"validate_{feature}"] = (
+                field_validator(feature)(validate_integer)
+            )
+
+    # Preserve the dynamic MLflow-derived feature schema.
+    FeatureRow = create_model(
+        "FeatureRow",
+        __validators__=validators,
+        **{
+            c: (
+                float,
+                Field(
+                    ...,
+                    allow_inf_nan=False,
+                    **feature_constraints.get(c, {}),
+                ),
+            )
+            for c in columns
+        },
+    )
 
     class PredictRequest(BaseModel):
         rows: list[FeatureRow] = Field(..., min_length=1, max_length=MAX_ROWS)
