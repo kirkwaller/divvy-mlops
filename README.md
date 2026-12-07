@@ -14,7 +14,8 @@ pip install -r requirements.txt
 python src/ingest.py              # download Divvy + weather -> data/processed/hourly.csv
 python src/tune.py                # time-series CV search (~25 min); --quick for a smoke test
 python src/train.py --register    # train the tuned model, log to MLflow, champion/challenger
-python src/pipeline.py            # Prefect: ingest -> split -> train/register -> monitor
+python src/validate.py            # data validation gate (the pipeline runs it before training)
+python src/pipeline.py            # Prefect: ingest -> validate -> split -> train/register -> monitor
 python src/pipeline.py monitor    # Prefect: monitor the champion, retrain if the rule fires
 python src/pipeline.py serve      # Prefect: schedules (monthly retrain, weekly monitor)
 python src/monitor.py             # Evidently drift + performance report for the champion
@@ -52,7 +53,8 @@ Interactive API docs: http://localhost:8000/docs
 | `src/train.py` | trains `MODEL_SPEC`, logs to MLflow, registers + champion/challenger |
 | `src/serve.py` | FastAPI app (`/health`, `/model-info`, `/predict`) |
 | `src/export_model.py` | copies the champion into `model_export/` for Docker |
-| `src/monitor.py` | Evidently drift + performance monitoring, retrain rule |
+| `src/validate.py` | data validation gate that must pass before retraining |
+| `src/monitor.py` | Evidently drift + performance monitoring, retrain rule (seasonal expected WAPE) |
 | `src/scenarios.py` | changed test datasets: stale model, winter, sensor faults, demand shock |
 | `src/pipeline.py` | Prefect flows and schedules |
 | `reports/` | tuning results, best spec, scenario table (HTML reports are gitignored) |

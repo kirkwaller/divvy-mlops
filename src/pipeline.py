@@ -1,6 +1,6 @@
 """
-pipeline.py - Prefect flows: training (ingest -> split -> train/register -> monitor)
-and monitoring (monitor -> retrain if the rule fires).
+pipeline.py - Prefect flows: training (ingest -> validate -> split -> train/register -> monitor)
+and monitoring (monitor -> retrain if the rule fires AND the data is valid).
 
 Run once:            python src/pipeline.py               (training flow)
                      python src/pipeline.py monitor       (monitoring flow)
@@ -11,6 +11,11 @@ Run on a schedule:   python src/pipeline.py serve
                      (Divvy publishes last month's trips in the first week of the month.)
                      Needs a Prefect server/API for the UI: `prefect server start` in
                      another terminal, or leave it to the temporary local server.
+
+Validation gate: the training flow runs validate.py right after ingest and stops
+(the flow fails, nothing is trained) if the data is not fit to learn from. The
+monitoring flow never starts a retrain on data that fails validation; it reports
+action = "blocked" instead.
 
 Each step calls the existing code (ingest.py, features.py, train.py, monitor.py),
 so the scripts still work on their own. Ingest re-uses the downloads cached in
@@ -24,6 +29,7 @@ from prefect.cache_policies import NONE
 
 import ingest
 import monitor
+import validate
 from features import CUTOFF, build_features, load_hourly, split
 from train import MODEL_SPEC, train
 
@@ -39,6 +45,16 @@ def ingest_task() -> pd.DataFrame:
     """Download (or load cached) Divvy + weather data and build hourly.csv."""
     ingest.main()
     return load_hourly()
+
+
+@task(cache_policy=NONE)
+def validate_task(df: pd.DataFrame) -> None:
+    """Data validation gate: raises (and so stops the flow) if the data is invalid."""
+    result = validate.validate_hourly(df)   # statistical checks on the newest ~3 months
+    for note in result.notes:
+        print(f"validation note: {note}")
+    print(f"data validation: {result}")
+    result.raise_if_invalid()
 
 
 @task(cache_policy=NONE)
@@ -64,6 +80,7 @@ def monitor_task(start: str, end: str, name: str) -> dict:
 @flow(name="divvy_training_pipeline", log_prints=True)
 def divvy_training_pipeline(cutoff: str = CUTOFF) -> dict:
     df = ingest_task()
+    validate_task(df)   # no training on corrupt data
     train_df, test_df = split_task(df, cutoff)
     result = train_task(train_df, test_df, cutoff)
     print(f"Run ID: {result['run_id']}  promoted: {result['promoted']}")
@@ -75,11 +92,16 @@ def divvy_training_pipeline(cutoff: str = CUTOFF) -> dict:
 
 @flow(name="divvy_monitoring", log_prints=True)
 def divvy_monitoring(start: str = CUTOFF, end: str = TEST_END, cutoff: str = CUTOFF) -> dict:
-    """Monitor the champion on [start, end); run the training flow if the rule fires."""
+    """Monitor the champion on [start, end); run the training flow if the rule fires
+    and the window's data passes validation."""
     check = monitor_task(start, end, "scheduled-monitor")
-    print(f"Retrain: {check['retrain']} ({check['reason']})")
-    if check["retrain"]:
+    print(f"Retrain rule fired: {check['retrain']} ({check['reason']})")
+    print(f"Data validation: {check['validation_issues'] if not check['validation_ok'] else 'PASS'}")
+    print(f"Action: {check['action']}")
+    if check["action"] == "retrain":
         divvy_training_pipeline(cutoff)
+    elif check["action"] == "blocked":
+        print("Retrain BLOCKED: fix the input data first (retraining would learn the fault).")
     return check
 
 

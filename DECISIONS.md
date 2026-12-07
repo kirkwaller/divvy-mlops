@@ -153,14 +153,14 @@ That is 8.6% lower test MAE and 7.8% lower test RMSE. The test period (Aug–Oct
 
 ### D20. Retrain rule (`monitor.retrain_decision`)
 Retrain if **any** of these is true:
-1. **Error degradation:** current WAPE > 1.25 × the WAPE the model had at promotion. We use WAPE (MAE divided by mean rides) because raw MAE isn't comparable between a busy summer and a quiet winter.
+1. **Error degradation:** current WAPE > 1.25 × the model's *seasonal* expected WAPE for the months in the window (D24; before D24 this was the single WAPE at promotion). We use WAPE (MAE divided by mean rides) because raw MAE isn't comparable between a busy summer and a quiet winter.
 2. **Worse than naive:** the model's MAE ≥ the MAE of the same-hour-last-week forecast.
 3. **Broad drift that reaches the output:** drift share ≥ 0.5 **and** Evidently flags drift in the prediction.
 
 Input drift on its own only sets `drift_alert` for a human to look at.
 
 - **Why the rule changed during development:** The first version also retrained on drift share ≥ 0.5 alone. On the real test window it fired, with 5 of 6 columns drifting against fall 2025: fall 2026 was wetter (precipitation 0.06 → 0.22 mm/h), more humid (72 → 78%), and ridership was about 12% higher. Yet the model was at its expected error (WAPE 0.167) and 39% better than naive. Retraining on input drift alone would produce constant false alarms. Actual ride counts arrive within the hour, so we can measure error directly, and error is the primary signal.
-- **Why 1.25:** It is a judgment call, the same kind as workshop 3's AUC floor, and the scenarios tested it. It ignores the +7% slow decay of a stale model (S1, which the monthly schedule handles) but catches broken inputs (S3/S4 at 1.75× and 3.4×). It also fires on the low-volume winter window (S2), which is a seasonal false positive; see D22.
+- **Why 1.25:** It is a judgment call, the same kind as workshop 3's AUC floor, and the scenarios tested it. It catches broken inputs (S3/S4 at 2.1× and 4.1× the seasonal expectation). The margin on healthy data is thin: the real test window is at 1.22× (0.166 vs 0.137 expected), so the real window sits just under the line. See D24.
 
 ---
 
@@ -172,24 +172,45 @@ This follows the course's "change the test set" exercise (`../cancer_drift_monit
 - **"Remedy" column:** the error after retraining at the start of every month of the window (a rolling cutoff). For S3/S4 the correct fix is the data pipeline, not retraining, so the error with corrected data (= S0) is shown instead.
 - **Rolling the cutoff to newer months:** the data ends October 2026, and November isn't published yet. So the rolling cutoff is shown inside the test window (retrain on Aug 1, Sep 1 and Oct 1, each time scoring the next month), and S1 rolls the training cutoff backward.
 
-| | Scenario | MAE | RMSE | WAPE (expected) | Drifted columns | Prediction drift | Retrain fires? | MAE after remedy |
-|---|---|---|---|---|---|---|---|---|
-| S0 | Real test window, Aug–Oct 2026 | 181.4 | 285.4 | 0.166 (0.165) | 5/6 (alert only) | no | **no** | 178.5 (monthly retrain) |
-| S1 | Stale model trained to 2026-02-01 | 194.6 | 309.0 | 0.179 (0.202) | 5/6 (alert only) | no | **no** | 178.5 (monthly retrain) |
-| S2 | Winter window, Dec 2025–Feb 2026 | 44.9 | 76.1 | 0.202 (0.146) | 3/6 | no | **yes** (WAPE) | 44.3 (monthly retrain) |
-| S3 | Temperature sensor reads 10 °C low | 314.6 | 447.6 | 0.289 (0.165) | 5/6 | yes | **yes** (all 3 rules) | 181.4 (fix data) |
-| S4 | S3 + rain stuck at +2 mm/h | 606.9 | 788.5 | 0.557 (0.165) | 5/6 | yes | **yes** (all 3 rules) | 181.4 (fix data) |
-| S5 | Real demand down 30% from 2026-08-01 | 128.3 | 200.3 | 0.168 (0.165) | 5/6 | yes | **yes** (drift + prediction drift) | 124.1 (monthly retrain) |
+| | Scenario | MAE | RMSE | WAPE (seasonal expected) | Drifted columns | Prediction drift | Rule fires? | Data validation | Action | MAE after remedy |
+|---|---|---|---|---|---|---|---|---|---|---|
+| S0 | Real test window, Aug–Oct 2026 | 181.4 | 285.4 | 0.166 (0.137) | 5/6 (alert only) | no | **no** | pass | none | 178.5 (monthly retrain) |
+| S1 | Stale model trained to 2026-02-01 | 194.6 | 309.0 | 0.179 (0.137) | 5/6 (alert only) | no | **yes** (WAPE) | pass | **retrain** | 178.5 (monthly retrain) |
+| S2 | Winter window, Dec 2025–Feb 2026 | 44.9 | 76.1 | 0.202 (0.201) | 3/6 | no | **no** | pass | none | 44.3 (monthly retrain) |
+| S3 | Temperature sensor reads 10 °C low | 314.6 | 447.6 | 0.289 (0.137) | 5/6 | yes | **yes** (all 3 rules) | **fail** (−1.54 SD) | **blocked** | 181.4 (fix data) |
+| S4 | S3 + rain stuck at +2 mm/h | 606.9 | 788.5 | 0.557 (0.137) | 5/6 | yes | **yes** (all 3 rules) | **fail** (0% dry hours; temperature) | **blocked** | 181.4 (fix data) |
+| S5 | Real demand down 30% from 2026-08-01 | 128.3 | 200.3 | 0.168 (0.137) | 5/6 | yes | **yes** (drift + prediction drift) | pass | **retrain** | 124.1 (monthly retrain) |
+
+"Rule fires" is the retrain rule of D20. "Action" combines it with the validation gate of D23: a rule that fires on invalid data is blocked, not acted on.
 
 Full table: `reports/scenarios.csv`. The Evidently HTML for each scenario is in `reports/monitoring/scenario_S*.html` and in the MLflow experiment `divvy-demand-monitoring`.
 
 ### D22. What the scenarios show, and how they shaped the design
-- **S0, the real window:** The rule correctly does not fire, even though a naive drift trigger would have, because input drift is high but the error is right at the expected level. Monthly retraining would still cut MAE from 181.4 to 178.5 (−1.6%). That is the evidence for the monthly schedule (D16).
-- **S1, the stale model:** Six months without retraining costs +7.3% MAE (194.6 vs 181.4), but the decline is gradual and stays under the 1.25× tolerance, so the trigger doesn't fire. Gradual decay is what the **monthly schedule** handles. The trigger is meant for sudden breaks, and the two together cover both cases.
-- **S2, a different season:** The model still works in winter (MAE 44.9, against 113.6 for naive), but WAPE is structurally higher when counts are small (0.202 vs 0.146 expected from a spring holdout), so the WAPE rule fires. Retraining only reaches 44.3, which shows this is a **false positive** caused by seasonality, not decay. *Known limitation / next step:* make the expected WAPE seasonal, i.e. compare against the same season's error from the previous year, as the drift reference already does.
-- **S3/S4, sensor faults (the class's A and A+B):** Error rises step by step (181 → 315 → 607). Every rule fires, the prediction drifts, and the model becomes worse than naive. The right response is to **fix the input pipeline**, not to retrain: retraining on corrupt data would teach the model the fault. In production, a data-validation gate should run before retraining, as in workshop 3, notebook 3. Here we report the fix-data error.
+- **S0, the real window:** The rule correctly does not fire, even though a naive drift trigger would have, because input drift is high but the error is within tolerance (1.22× the seasonal expectation; tolerance is 1.25×). Monthly retraining would still cut MAE from 181.4 to 178.5 (−1.6%). That is the evidence for the monthly schedule (D16).
+- **S1, the stale model:** Six months without retraining costs +7.3% MAE (194.6 vs 181.4). Against the seasonal expectation the WAPE is 1.31×, so the rule now fires and the action is retrain (monthly retrain recovers 178.5). Before D24 it stayed quiet (against the single 0.202 it was 0.9×). Treat this with care: S0 sits at 1.22× and S1 at 1.31× against a 1.25× line, so the separation between a healthy and a stale model is real but narrow, and the 6-month decay is caught partly because Aug–Oct is a window where the expectation (0.137) is low.
+- **S2, a different season:** The model still works in winter (MAE 44.9, against 113.6 for naive). WAPE is structurally higher when counts are small (0.202), and the seasonal expectation for Dec–Feb is 0.201, so the rule no longer fires: the false positive is gone. Caveat: the S2 model was trained only to 2025-12 and has never seen a winter, so it has no winter table of its own; the scenario uses the production model's table (CV on rows before 2026-08-01, which scores every month out of sample). In real operation the champion's own table is used.
+- **S3/S4, sensor faults (the class's A and A+B):** Error rises step by step (181 → 315 → 607). Every rule fires, the prediction drifts, and the model becomes worse than naive. The right response is to **fix the input pipeline**, not to retrain: retraining on corrupt data would teach the model the fault. The validation gate (D23) now enforces that: both are caught before any retrain (temperature mean −1.54 SD from last year's same window; S4 also has 0% dry hours against 92%), the action is `blocked`, and the "MAE after remedy" is the fixed-data error.
 - **S5, a real demand shock:** Because the model sees `lag_24` and `lag_168` and is trained on a log scale, a 30% level shift mostly feeds through into the forecast within a week. WAPE stays at 0.168 against 0.165 expected, so the error rule correctly stays quiet. The drift + prediction-drift rule fires, since lags and predictions shifted together, and retraining improves MAE by another 3.3% (128.3 → 124.1).
 
+
+---
+
+## Phase 6: Data validation and seasonal expectation
+
+### D23. Data validation gate before retraining (`src/validate.py`)
+- **Decision:** `validate_hourly()` runs on the hourly table before any retrain. The Prefect training flow runs it right after ingest and stops (the flow fails, nothing trains) if it fails. The monitoring flow never starts a retrain when the window's data fails; it reports `action = blocked`.
+- **Checks:** *structure (whole table):* all columns, no missing values, hourly timestamps without gaps or duplicates, rides non-negative whole numbers, no run of more than 12 zero-ride hours (an ingest outage; the real data's longest is 2), weather inside physical limits. *Statistics (window vs the same window 52 weeks earlier, the same reference as the drift monitor):* a weather column that never changes, the dry-hour share of precipitation falling below half the reference's, and a window mean more than 1.0 reference standard deviations from the reference mean.
+- **Thresholds from the data:** natural year-over-year shifts of 3-month weather means were at most 0.42 SD across the 10 windows we could compare, the −10 °C fault is 1.54 SD, and real windows have 77–92% dry hours. 1.0 SD is a judgment between the two; with a single year of overlap the natural range is thinly measured.
+- **Not checked on purpose:** the level of rides. A 30% fall may be a real demand shock (S5), which drift monitoring and retraining should handle; validation passes it.
+- **Tested:** it passes the real windows and S5, and fails the temperature fault, the temperature + rain fault, a stuck wind sensor, humidity above 100%, a 48 h zero-ride outage, a missing week, a missing value, duplicate timestamps and a missing column. **Known gap:** a mild offset (+5 °C, 0.5 SD) passes, because it is inside natural variation.
+- **Alternatives:** Great Expectations / pandera (more machinery than ten checks need); a model-based anomaly detector (can't explain why it failed).
+
+### D24. Seasonal expected WAPE (`train.seasonal_wape_table`)
+- **Problem:** the error rule compared live WAPE with one number, the WAPE at promotion. WAPE depends on volume: quiet winter months have a higher WAPE for the same model (S2: 0.202 vs 0.146 expected), so the rule false-alarmed every winter.
+- **Decision:** at training time, run the same expanding-window CV as the tuning (D6; four ~3-month validation blocks covering every calendar month once, always scored by a model that never saw them), using training rows only, and compute WAPE per calendar month. The table is logged as `seasonal_wape.json` on the run and as the `seasonal_wape` tag on the registered version. The monitor takes the expected WAPE for a window as the table's months weighted by that window's actual rides, which is exact because WAPE is total error over total rides. It falls back to the single promotion WAPE if a version has no table.
+- **Evidence (production champion):** expected WAPE is 0.24–0.25 in Dec/Jan and 0.13–0.15 in Aug–Oct.
+- **Effect:** S2's false positive is gone (0.202 vs 0.201 expected). S1 now fires (D22).
+- **Limits:** one year of CV gives one observation per month, so single months are noisy. Early CV folds train on less data, so they are pessimistic. The expectation for Aug–Oct (0.137) is below what the healthy champion actually scored on the 2026 test window (0.166; wetter and busier than 2025), so the healthy window is already at 1.22× on a 1.25× rule. If this rule produces false alarms in practice, raise the tolerance or widen the table with more years rather than removing the seasonal term.
 
 ---
 
@@ -201,6 +222,7 @@ python src/tune.py              # ~25 min; writes reports/tuning_results.csv, be
 python src/tune.py --evaluate-only
 python src/train.py --baseline --register
 python src/pipeline.py          # registers the tuned model, promotes it, monitors
+python src/validate.py        # data validation gate on the newest 3 months
 python src/scenarios.py
 ```
 

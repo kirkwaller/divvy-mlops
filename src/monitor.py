@@ -22,8 +22,14 @@ How it works (same approach as ../cancer_drift_monitoring, adapted to time serie
              losing to the naive same-hour-last-week forecast, or on broad input
              drift that also shifts the predictions. Input drift alone only
              raises drift_alert.
+  expected   the WAPE the error rule compares against is seasonal: the model's
+             out-of-sample WAPE for the calendar months in the window (stored with
+             the model at training time, see train.seasonal_wape_table)
+  gate       a retrain only goes ahead if validate.py passes on the window's
+             data; otherwise action = "blocked" and a human fixes the data first.
 """
 import argparse
+import json
 import warnings
 from pathlib import Path
 
@@ -38,6 +44,7 @@ from features import (
     ALL_FEATURES, ROOT, TARGET, WEATHER_COLS,
     build_features, load_hourly, mae, rmse, wape,
 )
+from validate import ValidationResult, validate_hourly
 from train import ARTIFACT_DIR, CHAMPION_ALIAS, MODEL_NAME, setup_mlflow
 
 warnings.filterwarnings("ignore")
@@ -64,6 +71,20 @@ def reference_window(feat: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp)
     if len(ref) >= 0.9 * ((end - start) / pd.Timedelta(hours=1)):
         return ref.copy()
     return feat[feat["time"] < start].tail(FALLBACK_HOURS).copy()
+
+
+def seasonal_expected_wape(seasonal: dict | None, window: pd.DataFrame, fallback: float) -> float:
+    """Expected WAPE for a window: the per-month expected WAPE, weighted by each
+    month's actual rides (WAPE is total error / total rides, so this is exact).
+    Falls back to `fallback` (the single WAPE at promotion) when the table is
+    missing or does not cover a month in the window."""
+    if not seasonal:
+        return fallback
+    table = {int(m): float(w) for m, w in seasonal.items()}
+    rides = window.groupby(window["time"].dt.month)[TARGET].sum()
+    if rides.sum() <= 0 or not set(rides.index) <= set(table):
+        return fallback
+    return float(sum(table[m] * r for m, r in rides.items()) / rides.sum())
 
 
 def drift_report(reference: pd.DataFrame, current: pd.DataFrame, columns: list[str],
@@ -115,11 +136,18 @@ def retrain_decision(cur_wape: float, ref_wape: float, cur_mae: float, naive_mae
 
 
 def monitor(predict, current: pd.DataFrame, reference: pd.DataFrame, features: list[str],
-            name: str, ref_wape: float, log_to_mlflow: bool = True) -> dict:
+            name: str, ref_wape: float, log_to_mlflow: bool = True,
+            seasonal_wape: dict | None = None,
+            validation: ValidationResult | None = None) -> dict:
     """Score current + reference with `predict`, run drift + performance checks, decide on retraining.
 
-    predict:   function(DataFrame of features) -> predictions
-    ref_wape:  WAPE the model had when it was promoted (its expected error level)
+    predict:        function(DataFrame of features) -> predictions
+    ref_wape:       WAPE the model had when it was promoted; the expected error level
+                    when there is no seasonal table
+    seasonal_wape:  {month: expected WAPE}; the expected level for this window is
+                    taken from the months it covers
+    validation:     result of validate.validate_hourly on the window's data. If it
+                    failed, a retrain is blocked (action = "blocked").
     """
     current = current.assign(**{PRED: np.clip(predict(current[features]), 0, None)})
     reference = reference.assign(**{PRED: np.clip(predict(reference[features]), 0, None)})
@@ -130,6 +158,7 @@ def monitor(predict, current: pd.DataFrame, reference: pd.DataFrame, features: l
     drift_share = float(np.mean([d["drifted"] for d in feature_drift.values()]))
 
     y = current[TARGET]
+    expected_wape = seasonal_expected_wape(seasonal_wape, current, ref_wape)
     result = {
         "name": name,
         "window": f"{current['time'].min():%Y-%m-%d} -> {current['time'].max():%Y-%m-%d}",
@@ -137,6 +166,7 @@ def monitor(predict, current: pd.DataFrame, reference: pd.DataFrame, features: l
         "mae": mae(y, current[PRED]),
         "rmse": rmse(y, current[PRED]),
         "wape": wape(y, current[PRED]),
+        "expected_wape": expected_wape,
         "naive_mae": mae(y, current["lag_168"]),
         "drift_share": drift_share,
         "drifted_columns": ", ".join(c for c, d in feature_drift.items() if d["drifted"]) or "-",
@@ -145,8 +175,16 @@ def monitor(predict, current: pd.DataFrame, reference: pd.DataFrame, features: l
     }
     result["drift_alert"] = drift_share >= DRIFT_SHARE_MAX   # logged for a human, no retrain by itself
     result["retrain"], result["reason"] = retrain_decision(
-        result["wape"], ref_wape, result["mae"], result["naive_mae"], drift_share,
+        result["wape"], expected_wape, result["mae"], result["naive_mae"], drift_share,
         result["prediction_drift"])
+    result["validation_ok"] = validation.ok if validation else None
+    result["validation_issues"] = "; ".join(validation.issues) if validation else "not run"
+    if not result["retrain"]:
+        result["action"] = "none"
+    elif validation is not None and not validation.ok:
+        result["action"] = "blocked"      # fix the data first; retraining would learn the fault
+    else:
+        result["action"] = "retrain"
 
     if log_to_mlflow:
         setup_mlflow()
@@ -155,15 +193,17 @@ def monitor(predict, current: pd.DataFrame, reference: pd.DataFrame, features: l
         mlflow.set_experiment(MONITORING_EXPERIMENT)
         with mlflow.start_run(run_name=name):
             mlflow.log_params({"window": result["window"], "reference": result["reference"],
-                               "ref_wape": round(ref_wape, 4), "wape_tolerance": WAPE_TOLERANCE,
+                               "expected_wape": round(expected_wape, 4), "wape_tolerance": WAPE_TOLERANCE,
                                "drift_share_max": DRIFT_SHARE_MAX})
             mlflow.log_metrics({k: float(result[k]) for k in
-                                ["mae", "rmse", "wape", "naive_mae", "drift_share"]}
+                                ["mae", "rmse", "wape", "expected_wape", "naive_mae", "drift_share"]}
                                | {"retrain": float(result["retrain"]),
+                                  "validation_ok": float(bool(result["validation_ok"])),
                                   "drift_alert": float(result["drift_alert"]),
                                   "prediction_drift": float(result["prediction_drift"])}
                                | {f"drift_{c}": d["score"] for c, d in drift.items()})
-            mlflow.set_tags({"retrain_reason": result["reason"],
+            mlflow.set_tags({"retrain_reason": result["reason"], "action": result["action"],
+                             "validation_issues": result["validation_issues"][:5000],
                              "drifted_columns": result["drifted_columns"]})
             mlflow.log_artifact(str(REPORTS_DIR / f"{name}.html"))
         mlflow.set_experiment("divvy-demand")
@@ -171,24 +211,28 @@ def monitor(predict, current: pd.DataFrame, reference: pd.DataFrame, features: l
 
 
 def load_champion():
-    """(predict function, feature list, WAPE at promotion) for the registry champion."""
+    """(predict function, feature list, WAPE at promotion, seasonal WAPE table) for the champion."""
     setup_mlflow()
     client = mlflow.MlflowClient()
     version = client.get_model_version_by_alias(MODEL_NAME, CHAMPION_ALIAS)
     model = mlflow.pyfunc.load_model(f"models:/{MODEL_NAME}@{CHAMPION_ALIAS}")
     features = model.metadata.get_input_schema().input_names()
     ref_wape = float(version.tags["test_wape"])
-    return (lambda X: model.predict(X.astype("float64"))), features, ref_wape
+    seasonal = json.loads(version.tags["seasonal_wape"]) if "seasonal_wape" in version.tags else None
+    return (lambda X: model.predict(X.astype("float64"))), features, ref_wape, seasonal
 
 
 def main(start: str, end: str, name: str) -> dict:
-    predict, features, ref_wape = load_champion()
-    feat = build_features(load_hourly(), ALL_FEATURES)
+    predict, features, ref_wape, seasonal = load_champion()
+    hourly = load_hourly()
+    feat = build_features(hourly, ALL_FEATURES)
     start, end = pd.Timestamp(start), pd.Timestamp(end)
+    validation = validate_hourly(hourly, start, end)
     current = feat[(feat["time"] >= start) & (feat["time"] < end)]
     if current.empty:
         raise SystemExit(f"no data between {start} and {end}")
-    result = monitor(predict, current, reference_window(feat, start, end), features, name, ref_wape)
+    result = monitor(predict, current, reference_window(feat, start, end), features, name, ref_wape,
+                     seasonal_wape=seasonal, validation=validation)
     for k, v in result.items():
         print(f"  {k:17s} {v}")
     return result

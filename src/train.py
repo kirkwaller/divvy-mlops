@@ -16,6 +16,7 @@ BASELINE_SPEC is the teammate's FLAML config, kept for comparison.
 See DECISIONS.md for how the winner was picked.
 """
 import argparse
+import json
 import os
 
 import mlflow
@@ -25,6 +26,7 @@ import pandas as pd
 from lightgbm import LGBMRegressor
 from mlflow.models import infer_signature
 from sklearn.compose import TransformedTargetRegressor
+from sklearn.model_selection import TimeSeriesSplit
 from xgboost import XGBRegressor
 
 from features import (
@@ -131,6 +133,33 @@ def fit_predict(spec: dict, train_df: pd.DataFrame, test_df: pd.DataFrame):
     return model, pred
 
 
+def seasonal_wape_table(train_df: pd.DataFrame, spec: dict, n_splits: int = 4,
+                        test_size: int = 2208) -> dict[int, float]:
+    """Expected WAPE for each calendar month, from out-of-sample forecasts.
+
+    Same expanding-window CV as tune.py (D6): the four validation blocks are
+    ~3 months each and together cover every calendar month once, always scored
+    by a model that never saw them. Uses training rows only, so the test period
+    stays untouched. The monitor compares live WAPE with the months in its
+    window, so quiet winter months (higher WAPE: fewer rides) are not judged
+    against the summer-heavy test-window level. Returns {month: WAPE}; months
+    the CV does not cover (less than a year of training data) are missing.
+    """
+    features = spec["features"]
+    X, y = train_df[features], train_df[TARGET]
+    parts = []
+    for fit_idx, val_idx in TimeSeriesSplit(n_splits=n_splits, test_size=test_size).split(X):
+        model = make_model(spec).fit(X.iloc[fit_idx], y.iloc[fit_idx])
+        pred = np.clip(model.predict(X.iloc[val_idx]), 0, None)
+        parts.append(pd.DataFrame({
+            "month": train_df["time"].iloc[val_idx].dt.month.to_numpy(),
+            "abs_err": np.abs(y.iloc[val_idx].to_numpy() - pred),
+            "rides": y.iloc[val_idx].to_numpy(),
+        }))
+    oof = pd.concat(parts).groupby("month")
+    return {int(m): round(float(v), 4) for m, v in (oof["abs_err"].sum() / oof["rides"].sum()).items()}
+
+
 # ---- MLflow -------------------------------------------------------------------
 def setup_mlflow() -> None:
     """Point MLflow at the tracking store and make sure the experiment exists."""
@@ -202,6 +231,8 @@ def train(
             "baseline_rmse": rmse(y_test, test_df["lag_168"]),
         }
         mlflow.log_metrics(metrics)
+        seasonal = seasonal_wape_table(train_df, spec)
+        mlflow.log_dict({str(m): w for m, w in seasonal.items()}, "seasonal_wape.json")
 
         X_test = test_df[features].astype("float64")  # float schema: no int/NaN surprises at serving
         info = mlflow.sklearn.log_model(
@@ -212,9 +243,9 @@ def train(
             input_example=X_test.head(5),
         )
 
-    result = {"run_id": run.info.run_id, **metrics, "promoted": False}
+    result = {"run_id": run.info.run_id, **metrics, "seasonal_wape": seasonal, "promoted": False}
     if register:
-        result["promoted"] = promote(info.model_uri, run.info.run_id, metrics, test_df)
+        result["promoted"] = promote(info.model_uri, run.info.run_id, metrics, test_df, seasonal)
     return result
 
 
@@ -234,7 +265,8 @@ def champion_mae(test_df: pd.DataFrame) -> float | None:
     return mae(test_df[TARGET], pred)
 
 
-def promote(model_uri: str, run_id: str, metrics: dict, test_df: pd.DataFrame) -> bool:
+def promote(model_uri: str, run_id: str, metrics: dict, test_df: pd.DataFrame,
+            seasonal_wape: dict | None = None) -> bool:
     """Register the challenger; move the champion alias only if it is better on the
     same test window (both models scored on identical rows)."""
     challenger_mae = metrics["mae"]
@@ -245,6 +277,8 @@ def promote(model_uri: str, run_id: str, metrics: dict, test_df: pd.DataFrame) -
     for key in ["mae", "rmse", "wape"]:
         client.set_model_version_tag(MODEL_NAME, version, f"test_{key}", f"{metrics[key]:.4f}")
     client.set_model_version_tag(MODEL_NAME, version, "test_start", str(test_df["time"].min()))
+    if seasonal_wape:   # expected WAPE per calendar month (see seasonal_wape_table)
+        client.set_model_version_tag(MODEL_NAME, version, "seasonal_wape", json.dumps(seasonal_wape))
 
     promoted = current is None or challenger_mae < current
     if promoted:
